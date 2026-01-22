@@ -1,0 +1,40 @@
+{
+  "name": "server",
+  "version": "1.0.0",
+  "description": "",
+  "type": "module",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "dev": "nodemon index.js",
+    "setup-db": "node scripts/setup-db-fixed.js",
+    "backup-mongo": "node scripts/backup-mongo.js",
+    "migrate": "node scripts/migrate-data.js",
+    "seed": "node scripts/seed-data.js",
+    "seed:clear": "node scripts/seed-data.js --clear",
+    "reset-db": "npm run backup-mongo && npm run migrate",
+    "full-setup": "npm run setup-db && npm run backup-mongo && npm run migrate && npm run seed"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "axios": "^1.13.2",
+    "bcryptjs": "^2.4.3",
+    "cookie-parser": "^1.4.6",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "jsonwebtoken": "^9.0.2",
+    "mongodb": "^6.7.0",
+    "mongoose": "^8.4.1",
+    "multer": "^1.4.5-lts.1",
+    "nodemon": "^3.1.3",
+    "pdf-parse": "^2.4.5",
+    "pg": "^8.17.2",
+    "pg-hstore": "^2.3.4",
+    "sequelize": "^6.37.7",
+    "uniqid": "^5.4.0"
+  }
+}
