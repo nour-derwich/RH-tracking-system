@@ -150,7 +150,7 @@ Job.associate = function(models) {
         through: models.JobApplicant,
         foreignKey: 'jobId',
         otherKey: 'applicantId',
-        as: 'applicants'
+        as: 'jobApplicants'
     });
 };
 

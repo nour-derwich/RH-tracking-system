@@ -2,39 +2,23 @@ import React, { useState, useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import LogoURL from '../../assets/img/logo.jpeg';
 import { useForm } from 'react-hook-form';
-import  SimilarJobs  from '../SimilarJobs';
+import SimilarJobs from '../SimilarJobs';
 
 const JobDetails = () => {
-    const {
-        register,
-        handleSubmit,
-        formState: { errors },
-    } = useForm({
-        defaultValues: {
-            candidateID: "",
-            jobID: "",
-            applicationStatus: "active",
-            resume: null,
-            applicationForm: [{
-                question: "",
-                answer: ""
-            }],
-            candidateFeedback: [{
-                question: "",
-                answer: ""
-            }]
-        }
-    });
-
+    const { register, handleSubmit, formState: { errors } } = useForm();
     const { id } = useParams();
+    
     const [job, setJob] = useState(null);
-    const [applicants, setApplicants] = useState([]);
     const [file, setFile] = useState(null);
     const [loginData, setLoginData] = useState(null);
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState(null);
     const [hasApplied, setHasApplied] = useState(false);
-    const [uploadSuccess, setUploadSuccess] = useState(false);
+    
+    // Match score states
+    const [matchScore, setMatchScore] = useState(null);
+    const [isCalculatingMatch, setIsCalculatingMatch] = useState(false);
+    const [showMatchDetails, setShowMatchDetails] = useState(false);
 
     // Get logged-in user
     useEffect(() => {
@@ -54,21 +38,14 @@ const JobDetails = () => {
         const fetchJobDetails = async () => {
             try {
                 setIsLoading(true);
-                console.log('Fetching job with ID:', id);
-                
                 const response = await fetch(`http://localhost:8080/jobs/current-job/${id}`);
                 
-                if (!response.ok) {
-                    throw new Error('Job not found');
-                }
+                if (!response.ok) throw new Error('Job not found');
                 
                 const result = await response.json();
-                console.log('Job API response:', result);
                 
                 if (result.success && result.data) {
-                    console.log('Job data received:', result.data);
-                    console.log('Job ID:', result.data.id, 'Job title:', result.data.jobTitle);
-                    setJob(result.data); // ✅ Set job.data, not the entire response
+                    setJob(result.data);
                 } else {
                     throw new Error(result.message || 'Failed to load job');
                 }
@@ -81,9 +58,7 @@ const JobDetails = () => {
             }
         };
 
-        if (id) {
-            fetchJobDetails();
-        }
+        if (id) fetchJobDetails();
     }, [id]);
 
     // Check if user has already applied
@@ -93,38 +68,20 @@ const JobDetails = () => {
 
             try {
                 const userId = loginData.id || loginData._id;
-                const jobId = job.id; // ✅ Now job is result.data, so job.id should work
+                const jobId = job.id;
                 
-                console.log('Checking application for user:', userId, 'jobId:', jobId);
-                
-                if (!jobId) {
-                    console.error('Job ID is undefined. Job object:', job);
-                    return;
-                }
+                if (!jobId) return;
 
                 const response = await fetch(
                     `http://localhost:8080/applications/candidate/${userId}?jobId=${jobId}`
                 );
                 
-                console.log('Check application response status:', response.status);
-                
                 if (response.ok) {
                     const result = await response.json();
-                    console.log('Check application result:', result);
-                    
-                    // Handle different response structures
-                    let applications = [];
-                    if (Array.isArray(result)) {
-                        applications = result;
-                    } else if (result.data && Array.isArray(result.data)) {
-                        applications = result.data;
-                    } else if (result.success && Array.isArray(result.data)) {
-                        applications = result.data;
-                    }
+                    let applications = Array.isArray(result) ? result : 
+                                      Array.isArray(result.data) ? result.data : [];
                     
                     setHasApplied(applications.length > 0);
-                } else {
-                    console.error('Failed to check application:', response.status);
                 }
             } catch (error) {
                 console.error('Error checking application:', error);
@@ -132,6 +89,38 @@ const JobDetails = () => {
         };
 
         checkApplication();
+    }, [job, loginData]);
+
+    // Calculate match score
+    useEffect(() => {
+        const calculateMatch = async () => {
+            if (!job || !loginData || !loginData.id) return;
+
+            try {
+                setIsCalculatingMatch(true);
+                const response = await fetch('http://localhost:8080/jobs/calculate-match', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        jobId: job.id,
+                        candidateId: loginData.id
+                    })
+                });
+
+                if (response.ok) {
+                    const result = await response.json();
+                    if (result.success) {
+                        setMatchScore(result.data);
+                    }
+                }
+            } catch (error) {
+                console.error('Error calculating match:', error);
+            } finally {
+                setIsCalculatingMatch(false);
+            }
+        };
+
+        calculateMatch();
     }, [job, loginData]);
 
     const handleFileUpload = async (e) => {
@@ -152,7 +141,6 @@ const JobDetails = () => {
             const result = await response.json();
             
             if (response.ok) {
-                setUploadSuccess(true);
                 console.log("Resume uploaded:", result);
             } else {
                 alert("Failed to upload resume");
@@ -169,12 +157,23 @@ const JobDetails = () => {
             return;
         }
 
-        // Navigate to application form
         if (job && job.id) {
             window.location.href = `/application-form/${job.id}`;
         } else {
             alert("Job information not available");
         }
+    };
+
+    const getMatchColor = (percentage) => {
+        if (percentage >= 75) return 'text-green-600 bg-green-100 border-green-300';
+        if (percentage >= 50) return 'text-yellow-600 bg-yellow-100 border-yellow-300';
+        return 'text-red-600 bg-red-100 border-red-300';
+    };
+
+    const getAcceptanceColor = (probability) => {
+        if (probability >= 70) return 'from-green-500 to-green-600';
+        if (probability >= 40) return 'from-yellow-500 to-orange-500';
+        return 'from-red-500 to-red-600';
     };
 
     if (isLoading) {
@@ -199,10 +198,7 @@ const JobDetails = () => {
                     </div>
                     <h3 className="text-xl font-bold text-gray-900 mb-2">Job Not Found</h3>
                     <p className="text-gray-600 mb-6">{error || 'The job you are looking for does not exist.'}</p>
-                    <Link 
-                        to="/jobs" 
-                        className="inline-block bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 transition"
-                    >
+                    <Link to="/jobs" className="inline-block bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 transition">
                         Browse All Jobs
                     </Link>
                 </div>
@@ -215,20 +211,181 @@ const JobDetails = () => {
     return (
         <div className="min-h-screen bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 py-12 px-4 sm:px-6 lg:px-8">
             <div className="max-w-6xl mx-auto">
+                {/* Match Score Card */}
+                {matchScore && (
+                    <div className="bg-white rounded-3xl shadow-2xl overflow-hidden border border-gray-100 mb-8">
+                        <div className={`h-3 bg-gradient-to-r ${getAcceptanceColor(matchScore.acceptanceProbability)}`}></div>
+                        
+                        <div className="p-8">
+                            <div className="flex items-center justify-between mb-6">
+                                <h2 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
+                                    <svg className="w-7 h-7 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                                    </svg>
+                                    Your Match Analysis
+                                </h2>
+                                
+                                {isCalculatingMatch && (
+                                    <div className="flex items-center gap-2 text-sm text-gray-600">
+                                        <div className="animate-spin h-4 w-4 border-2 border-blue-600 border-t-transparent rounded-full"></div>
+                                        Analyzing...
+                                    </div>
+                                )}
+                            </div>
+
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                                {/* Match Percentage */}
+                                <div className={`border-2 rounded-xl p-6 ${getMatchColor(matchScore.matchPercentage)}`}>
+                                    <div className="flex items-center justify-between mb-3">
+                                        <span className="text-sm font-semibold">Job Match</span>
+                                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                        </svg>
+                                    </div>
+                                    <div className="text-4xl font-bold mb-2">{matchScore.matchPercentage}%</div>
+                                    <div className="w-full bg-white bg-opacity-50 rounded-full h-2">
+                                        <div 
+                                            className="h-2 rounded-full transition-all duration-1000"
+                                            style={{ 
+                                                width: `${matchScore.matchPercentage}%`,
+                                                backgroundColor: 'currentColor'
+                                            }}
+                                        ></div>
+                                    </div>
+                                </div>
+
+                                {/* Acceptance Probability */}
+                                <div className="border-2 border-purple-300 bg-gradient-to-br from-purple-50 to-pink-50 rounded-xl p-6">
+                                    <div className="flex items-center justify-between mb-3">
+                                        <span className="text-sm font-semibold text-purple-900">Acceptance Probability</span>
+                                        <svg className="w-6 h-6 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                                        </svg>
+                                    </div>
+                                    <div className="text-4xl font-bold text-purple-900 mb-2">{matchScore.acceptanceProbability}%</div>
+                                    <div className="w-full bg-white bg-opacity-50 rounded-full h-2">
+                                        <div 
+                                            className={`h-2 rounded-full bg-gradient-to-r ${getAcceptanceColor(matchScore.acceptanceProbability)} transition-all duration-1000`}
+                                            style={{ width: `${matchScore.acceptanceProbability}%` }}
+                                        ></div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Toggle Details Button */}
+                            <button
+                                onClick={() => setShowMatchDetails(!showMatchDetails)}
+                                className="w-full py-3 px-4 bg-gray-100 hover:bg-gray-200 rounded-lg font-medium text-gray-700 transition flex items-center justify-center gap-2"
+                            >
+                                {showMatchDetails ? 'Hide' : 'Show'} Detailed Analysis
+                                <svg 
+                                    className={`w-5 h-5 transition-transform ${showMatchDetails ? 'rotate-180' : ''}`} 
+                                    fill="none" 
+                                    stroke="currentColor" 
+                                    viewBox="0 0 24 24"
+                                >
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
+                                </svg>
+                            </button>
+
+                            {/* Detailed Analysis */}
+                            {showMatchDetails && (
+                                <div className="mt-6 space-y-6 pt-6 border-t border-gray-200">
+                                    {/* Skills Match */}
+                                    <div className="bg-blue-50 rounded-xl p-5">
+                                        <h3 className="font-bold text-gray-900 mb-3 flex items-center gap-2">
+                                            <svg className="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+                                            </svg>
+                                            Skills Match ({matchScore.skillsMatch.matchPercentage}%)
+                                        </h3>
+                                        {matchScore.skillsMatch.matchingSkills.length > 0 ? (
+                                            <div className="flex flex-wrap gap-2">
+                                                {matchScore.skillsMatch.matchingSkills.map((skill, index) => (
+                                                    <span key={index} className="px-3 py-1 bg-blue-600 text-white rounded-full text-sm font-medium">
+                                                        {skill}
+                                                    </span>
+                                                ))}
+                                            </div>
+                                        ) : (
+                                            <p className="text-gray-600 text-sm">No matching skills found. Consider building relevant skills.</p>
+                                        )}
+                                    </div>
+
+                                    {/* Strength Areas */}
+                                    {matchScore.strengthAreas.length > 0 && (
+                                        <div className="bg-green-50 rounded-xl p-5">
+                                            <h3 className="font-bold text-gray-900 mb-3 flex items-center gap-2">
+                                                <svg className="w-5 h-5 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                                </svg>
+                                                Your Strengths
+                                            </h3>
+                                            <ul className="space-y-2">
+                                                {matchScore.strengthAreas.map((area, index) => (
+                                                    <li key={index} className="flex items-start gap-2 text-gray-700">
+                                                        <span className="text-green-600 mt-1">✓</span>
+                                                        <span>{area}</span>
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        </div>
+                                    )}
+
+                                    {/* Improvement Areas */}
+                                    {matchScore.improvementAreas.length > 0 && (
+                                        <div className="bg-yellow-50 rounded-xl p-5">
+                                            <h3 className="font-bold text-gray-900 mb-3 flex items-center gap-2">
+                                                <svg className="w-5 h-5 text-yellow-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+                                                </svg>
+                                                Areas for Improvement
+                                            </h3>
+                                            <ul className="space-y-2">
+                                                {matchScore.improvementAreas.map((area, index) => (
+                                                    <li key={index} className="flex items-start gap-2 text-gray-700">
+                                                        <span className="text-yellow-600 mt-1">⚠</span>
+                                                        <span>{area}</span>
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        </div>
+                                    )}
+
+                                    {/* Recommendations */}
+                                    {matchScore.recommendations.length > 0 && (
+                                        <div className="bg-purple-50 rounded-xl p-5">
+                                            <h3 className="font-bold text-gray-900 mb-3 flex items-center gap-2">
+                                                <svg className="w-5 h-5 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+                                                </svg>
+                                                Recommendations
+                                            </h3>
+                                            <ul className="space-y-2">
+                                                {matchScore.recommendations.map((rec, index) => (
+                                                    <li key={index} className="flex items-start gap-2 text-gray-700">
+                                                        <span className="text-purple-600 mt-1">💡</span>
+                                                        <span>{rec}</span>
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                )}
+
                 {/* Main Job Card */}
                 <div className="bg-white rounded-3xl shadow-2xl overflow-hidden border border-gray-100 mb-12">
-                    {/* Gradient Header */}
                     <div className="h-3 bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500"></div>
                     
                     <div className="p-8 md:p-12">
                         {/* Company & Job Header */}
                         <div className="flex flex-col md:flex-row items-center md:items-start gap-6 mb-8">
                             <div className="w-24 h-24 rounded-2xl bg-gradient-to-br from-blue-100 to-purple-100 flex items-center justify-center shadow-lg flex-shrink-0">
-                                <img 
-                                    src={LogoURL} 
-                                    alt="Company Logo" 
-                                    className="w-20 h-20 rounded-xl object-cover"
-                                />
+                                <img src={LogoURL} alt="Company Logo" className="w-20 h-20 rounded-xl object-cover" />
                             </div>
                             
                             <div className="flex-1 text-center md:text-left">
@@ -318,6 +475,36 @@ const JobDetails = () => {
                                 {job.description || 'No description provided.'}
                             </p>
                         </div>
+
+                        {/* Requirements Section */}
+                        {job.requirements && (
+                            <div className="bg-blue-50 rounded-2xl p-8 mb-8">
+                                <h2 className="text-2xl font-bold text-gray-900 mb-4 flex items-center gap-2">
+                                    <svg className="w-6 h-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+                                    </svg>
+                                    Requirements
+                                </h2>
+                                <p className="text-gray-700 leading-relaxed whitespace-pre-line">
+                                    {job.requirements}
+                                </p>
+                            </div>
+                        )}
+
+                        {/* Benefits Section */}
+                        {job.benefits && (
+                            <div className="bg-green-50 rounded-2xl p-8 mb-8">
+                                <h2 className="text-2xl font-bold text-gray-900 mb-4 flex items-center gap-2">
+                                    <svg className="w-6 h-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v13m0-13V6a2 2 0 112 2h-2zm0 0V5.5A2.5 2.5 0 109.5 8H12zm-7 4h14M5 12a2 2 0 110-4h14a2 2 0 110 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7" />
+                                    </svg>
+                                    Benefits & Perks
+                                </h2>
+                                <p className="text-gray-700 leading-relaxed whitespace-pre-line">
+                                    {job.benefits}
+                                </p>
+                            </div>
+                        )}
 
                         {/* Application Form */}
                         {!hasApplied && (

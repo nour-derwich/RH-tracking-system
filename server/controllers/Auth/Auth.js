@@ -112,11 +112,12 @@ const register = async (req, res) => {
             address,
             role: role || 'candidate',
             isAssigned: isAssigned || false,
+            isActive: true, // ✅ Add this
+            phone: phone || null, // ✅ Add this
             linkedinUrl: linkedinUrl || null,
             githubUrl: githubUrl || null,
             portfolioUrl: portfolioUrl || null,
-            skills: skills || [],
-            phone: phone || null
+            skills: skills || []
         };
 
         // Create new user

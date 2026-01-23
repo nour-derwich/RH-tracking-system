@@ -11,6 +11,8 @@ import { updateJob } from '../controllers/Job/updateJob.js';
 import { updateJobByCandidate } from '../controllers/Job/updateJobByCandidate.js';
 import {getJobsByEmployer} from '../controllers/Job/getJobsByEmployer.js';
 import {getJobStats} from '../controllers/Job/getJobStats.js';
+import { calculateJobMatch } from '../controllers/Job/calculateJobMatch.js';
+
 router.get('/all-jobs', getJobs); 
 router.post('/post-job', addJob); 
 router.get('/current-job/:id', getJob); 
@@ -19,6 +21,8 @@ router.put('/update-job/:id', updateJob);
 router.put('/update-job-by-candidate/', updateJobByCandidate);
 router.get('/employer/:employerId', getJobsByEmployer);
 router.get('/stats',getJobStats);
+router.post('/calculate-match', calculateJobMatch);
+
 
 
 export default router;

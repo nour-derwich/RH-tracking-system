@@ -21,21 +21,20 @@ const getApplicationsByCandidate = async (req, res) => {
         if (status) whereClause.applicationStatus = status;
         if (jobId) whereClause.jobId = jobId;
         
-        // ✅ FIX: Use the correct association name from models/index.js
-        // In your models/index.js, it's defined as Application.belongsTo(Job, { as: 'job' })
+        // ✅ FIXED: Use 'job' as the alias (as shown in your logs)
         const applications = await Application.findAll({
             where: whereClause,
             include: [
                 {
                     model: Job,
-                    as: 'job', // This should match the association alias in models/index.js
-                    attributes: ['id', 'jobTitle', 'employmentType', 'location', 'salary', 'company']
+                    as: 'job', // ✅ Changed from 'applicationJob' to 'job'
+                    attributes: ['id', 'jobTitle', 'employmentType', 'location', 'salary', 'company', 'description']
                 }
             ],
             order: [['createdAt', 'DESC']]
         });
 
-        console.log(`Found ${applications.length} applications for candidate ${candidateId}`);
+        console.log(`✅ Found ${applications.length} applications for candidate ${candidateId}`);
         
         res.status(200).json({
             success: true,
@@ -48,7 +47,7 @@ const getApplicationsByCandidate = async (req, res) => {
             count: applications.length
         });
     } catch (error) {
-        console.error('Error fetching applications by candidate:', error);
+        console.error('❌ Error fetching applications by candidate:', error);
         
         // Debug: Check what associations are available
         console.log('Application associations:', Object.keys(Application.associations || {}));

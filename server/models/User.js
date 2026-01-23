@@ -1,7 +1,7 @@
+// models/User.js
 import { sequelize } from '../config/connectDB.js';
 import { DataTypes } from 'sequelize';
-import Application from './Application.js';
-import Job from './Job.js';
+
 const User = sequelize.define('User', {
     id: {
         type: DataTypes.UUID,
@@ -36,6 +36,18 @@ const User = sequelize.define('User', {
     isAssigned: {
         type: DataTypes.BOOLEAN,
         defaultValue: false,
+    },
+    isActive: {
+        type: DataTypes.BOOLEAN,
+        defaultValue: true,
+    },
+    lastLogin: {
+        type: DataTypes.DATE,
+        allowNull: true,
+    },
+    phone: {
+        type: DataTypes.STRING,
+        allowNull: true,
     },
     // CV/Resume fields
     cvUrl: {
@@ -108,7 +120,11 @@ const User = sequelize.define('User', {
 }, {
     tableName: 'users',
     timestamps: true,
+    defaultScope: {
+        attributes: { exclude: ['userPassword'] }
+    }
 });
+
 User.associate = function(models) {
     User.hasMany(models.Job, { 
         foreignKey: 'postedBy', 
@@ -131,4 +147,5 @@ User.associate = function(models) {
         as: 'appliedJobs'
     });
 };
+
 export default User;
