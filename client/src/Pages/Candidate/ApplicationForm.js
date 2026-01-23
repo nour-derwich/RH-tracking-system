@@ -12,7 +12,8 @@ export const ApplicationForm = () => {
 
     const { register, handleSubmit, formState: { errors } } = useForm({
         defaultValues: {
-            jobID: id,
+            jobId: id, // Changed from jobID to jobId to match backend
+            candidateId: null, // Will be populated with user ID
             applicationStatus: "pending",
             applicationForm: []
         }
@@ -70,13 +71,23 @@ export const ApplicationForm = () => {
                 throw new Error('Please login to apply');
             }
 
-            // Prepare application data
+            // Format application form data properly
+            const formattedApplicationForm = job.applicationFormQuestions 
+                ? job.applicationFormQuestions.map((question, index) => ({
+                    question: question,
+                    answer: data.applicationForm[index]?.answer || ''
+                }))
+                : [];
+
+            // Prepare application data - match backend expectations
             const applicationData = {
-                jobId: id,
-                candidateId: user.id,
+                jobId: id, // Send as jobId (lowercase)
+                candidateId: user.id, // Send as candidateId (lowercase)
                 applicationStatus: 'pending',
-                applicationForm: data.applicationForm || []
+                applicationForm: formattedApplicationForm
             };
+
+            console.log('Submitting application:', applicationData);
 
             // Submit application
             const response = await fetch("http://localhost:8080/applications/post-application", {
@@ -89,6 +100,7 @@ export const ApplicationForm = () => {
             });
 
             const result = await response.json();
+            console.log('Application response:', result);
 
             if (!response.ok) {
                 throw new Error(result.message || 'Failed to submit application');
@@ -109,40 +121,11 @@ export const ApplicationForm = () => {
         } catch (error) {
             console.error('Error submitting application:', error);
             setError(error.message);
+            alert(`Error: ${error.message}`);
         } finally {
             setIsLoading(false);
         }
     };
-
-    if (error && !job.id) {
-        return (
-            <div className="min-h-screen bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 flex items-center justify-center p-4">
-                <div className="bg-white rounded-2xl shadow-xl p-8 max-w-md w-full text-center">
-                    <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                        <svg className="w-8 h-8 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
-                        </svg>
-                    </div>
-                    <h3 className="text-xl font-bold text-gray-900 mb-2">Application Error</h3>
-                    <p className="text-gray-600 mb-6">{error}</p>
-                    <div className="flex gap-3 justify-center">
-                        <button 
-                            onClick={() => window.history.back()} 
-                            className="bg-gray-200 hover:bg-gray-300 text-gray-800 px-6 py-2 rounded-lg transition"
-                        >
-                            Go Back
-                        </button>
-                        <button 
-                            onClick={() => navigate('/jobs')} 
-                            className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg transition"
-                        >
-                            Browse Jobs
-                        </button>
-                    </div>
-                </div>
-            </div>
-        );
-    }
 
     return (
         <div className="min-h-screen bg-gradient-to-br from-blue-50 via-purple-50 to-pink-50 py-12 px-4 sm:px-6 lg:px-8">
