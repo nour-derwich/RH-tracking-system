@@ -298,7 +298,7 @@ a {
   }
   
   .form-input {
-    @apply bg-gray-800 border-gray-700 text-white;
+    @apply bg-gray-800 border-gray-700 text-black;
   }
   
   .table-header {
