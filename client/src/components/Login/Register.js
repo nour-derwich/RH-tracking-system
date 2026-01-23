@@ -191,7 +191,7 @@ export const Register = () => {
             
             setTimeout(() => {
                 window.location.href = "/login"
-            }, 30000)
+            }, 50000)
             setRedirect(true)
             
         } catch (err) {
@@ -204,7 +204,7 @@ export const Register = () => {
         if (redirect) {
             const timer = setTimeout(() => {
                 window.location.href = "/login"
-            }, 30000)
+            }, 50000)
             return () => clearTimeout(timer)
         }
     }, [redirect])
