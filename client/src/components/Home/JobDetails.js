@@ -133,7 +133,7 @@ const JobDetails = () => {
 
         try {
             const userId = loginData?.id || loginData?._id;
-            const response = await fetch(`http://localhost:8080/upload/resume/${userId}`, {
+            const response = await fetch(`http://localhost:8080/files/uploads/resume/${userId}`, {
                 method: "POST",
                 body: formData,
             });

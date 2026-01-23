@@ -2,8 +2,6 @@ import express from 'express';
 import multer from 'multer';
 const router = express.Router();
 
-// router.get('/all-users', getUsers); 
-
 const storage = multer.diskStorage({
     destination: function (req, file, cb) {
         cb(null, "uploads/resume/");
@@ -24,14 +22,22 @@ const storage = multer.diskStorage({
 
 const upload = multer({ storage: storage });
 
-// File upload route
-router.post("/upload/resume/:id", upload.single("file"), (req, res) => {
+// Match this to your frontend request
+router.post("/uploads/resume/:id", upload.single("resume"), (req, res) => {
     const file = req.file;
     if (!file) {
-        return res.status(400).send('No file uploaded.');
+        return res.status(400).json({ 
+            success: false, 
+            message: 'No file uploaded.' 
+        });
     }
-    res.send(file);
+    
+    res.status(200).json({ 
+        success: true, 
+        message: 'Resume uploaded successfully',
+        filename: file.filename,
+        path: file.path 
+    });
 });
-
 
 export default router;
